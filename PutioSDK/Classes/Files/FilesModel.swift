@@ -334,12 +334,11 @@ public struct PutioFileDetailsQuery: Sendable {
 
   var parameters: PutioRequestParameters {
     var query: PutioRequestParameters = [:]
-    if mp4Size { query["mp4_size"] = 1 }
     if startFrom { query["start_from"] = 1 }
     if streamURL { query["stream_url"] = 1 }
     if mp4StreamURL { query["mp4_stream_url"] = 1 }
     if mediaInfo { query["media_info"] = 1 }
-    if mp4Status { query["mp4_status"] = 1 }
+    if mp4Size || mp4Status { query["mp4_status"] = 1 }
     if videoMetadata { query["video_metadata"] = 1 }
     return query
   }
