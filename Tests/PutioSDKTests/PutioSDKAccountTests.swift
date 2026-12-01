@@ -23,6 +23,8 @@ final class PutioSDKAccountTests: XCTestCase {
                 "tunnel_route_name": "eu-west",
                 "next_episode": true,
                 "start_from": true,
+                "use_start_from": false,
+                "played_threshold_percent": 75,
                 "history_enabled": true,
                 "trash_enabled": true,
                 "sort_by": "NAME_ASC",
@@ -78,6 +80,8 @@ final class PutioSDKAccountTests: XCTestCase {
     XCTAssertTrue(settings.dontAutoSelectSubtitles)
     XCTAssertFalse(settings.diagnosticsEnabled)
     XCTAssertTrue(settings.productAnalyticsEnabled)
+    XCTAssertFalse(settings.rememberVideoTime)
+    XCTAssertEqual(settings.playedThresholdPercent, 75)
     XCTAssertEqual(cleared.status, "OK")
     XCTAssertEqual(destroyed.status, "OK")
     XCTAssertEqual(destroyed.skipped, 0)
@@ -91,7 +95,8 @@ final class PutioSDKAccountTests: XCTestCase {
       from: Data(
         """
         {
-          "sort_by": "NAME_ASC"
+          "sort_by": "NAME_ASC",
+          "start_from": true
         }
         """.utf8
       )
@@ -123,6 +128,8 @@ final class PutioSDKAccountTests: XCTestCase {
     XCTAssertFalse(settings.twoFactorEnabled)
     XCTAssertTrue(settings.diagnosticsEnabled)
     XCTAssertFalse(settings.productAnalyticsEnabled)
+    XCTAssertTrue(settings.rememberVideoTime)
+    XCTAssertEqual(settings.playedThresholdPercent, 90)
     XCTAssertTrue(account.settings.diagnosticsEnabled)
     XCTAssertFalse(account.settings.productAnalyticsEnabled)
     XCTAssertEqual(account.avatarURL, "")
@@ -247,6 +254,9 @@ final class PutioSDKAccountTests: XCTestCase {
     XCTAssertEqual(
       PutioAccountSettingsPatch(diagnosticsEnabled: true).parameters,
       ["diagnostics_enabled": .bool(true)])
+    XCTAssertEqual(
+      PutioAccountSettingsPatch(playedThresholdPercent: 80).parameters,
+      ["played_threshold_percent": .integer(80)])
     XCTAssertTrue(PutioAccountSettingsPatch().parameters.isEmpty)
     XCTAssertEqual(twoFactor.parameters["code"], .string("123456"))
     XCTAssertEqual(twoFactor.parameters["enable"], .bool(true))

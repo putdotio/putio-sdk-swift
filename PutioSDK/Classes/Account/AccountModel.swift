@@ -61,11 +61,13 @@ open class PutioAccount: Decodable {
     open var dontAutoSelectSubtitles: Bool
     open var diagnosticsEnabled: Bool
     open var productAnalyticsEnabled: Bool
+    open var playedThresholdPercent: Int
 
     enum CodingKeys: String, CodingKey {
       case routeName = "tunnel_route_name"
       case suggestNextVideo = "next_episode"
       case rememberVideoTime = "start_from"
+      case useStartFrom = "use_start_from"
       case historyEnabled = "history_enabled"
       case trashEnabled = "trash_enabled"
       case sortBy = "sort_by"
@@ -75,6 +77,7 @@ open class PutioAccount: Decodable {
       case dontAutoSelectSubtitles = "dont_autoselect_subtitles"
       case diagnosticsEnabled = "diagnostics_enabled"
       case productAnalyticsEnabled = "product_analytics_enabled"
+      case playedThresholdPercent = "played_threshold_percent"
     }
 
     public required init(from decoder: Decoder) throws {
@@ -84,7 +87,8 @@ open class PutioAccount: Decodable {
       self.suggestNextVideo =
         try container.decodeIfPresent(Bool.self, forKey: .suggestNextVideo) ?? false
       self.rememberVideoTime =
-        try container.decodeIfPresent(Bool.self, forKey: .rememberVideoTime) ?? false
+        try container.decodeIfPresent(Bool.self, forKey: .useStartFrom)
+        ?? container.decodeIfPresent(Bool.self, forKey: .rememberVideoTime) ?? false
       self.historyEnabled =
         try container.decodeIfPresent(Bool.self, forKey: .historyEnabled) ?? false
       self.trashEnabled = try container.decodeIfPresent(Bool.self, forKey: .trashEnabled) ?? false
@@ -100,6 +104,8 @@ open class PutioAccount: Decodable {
         try container.decodeIfPresent(Bool.self, forKey: .diagnosticsEnabled) ?? true
       self.productAnalyticsEnabled =
         try container.decodeIfPresent(Bool.self, forKey: .productAnalyticsEnabled) ?? false
+      self.playedThresholdPercent =
+        try container.decodeIfPresent(Int.self, forKey: .playedThresholdPercent) ?? 90
     }
   }
 
@@ -210,6 +216,8 @@ public struct PutioAccountSettingsPatch: Sendable {
   /// Sent as `start_from`; `false` clears every saved playback position on the account.
   public let rememberVideoTime: Bool?
   public let suggestNextVideo: Bool?
+  /// Percent of a file's duration, 0 to 100, after which clients count it as played.
+  public let playedThresholdPercent: Int?
 
   public init(
     historyEnabled: Bool? = nil,
@@ -222,7 +230,8 @@ public struct PutioAccountSettingsPatch: Sendable {
     diagnosticsEnabled: Bool? = nil,
     productAnalyticsEnabled: Bool? = nil,
     rememberVideoTime: Bool? = nil,
-    suggestNextVideo: Bool? = nil
+    suggestNextVideo: Bool? = nil,
+    playedThresholdPercent: Int? = nil
   ) {
     self.historyEnabled = historyEnabled
     self.trashEnabled = trashEnabled
@@ -235,6 +244,7 @@ public struct PutioAccountSettingsPatch: Sendable {
     self.productAnalyticsEnabled = productAnalyticsEnabled
     self.rememberVideoTime = rememberVideoTime
     self.suggestNextVideo = suggestNextVideo
+    self.playedThresholdPercent = playedThresholdPercent
   }
 
   var parameters: PutioRequestParameters {
@@ -254,6 +264,9 @@ public struct PutioAccountSettingsPatch: Sendable {
     }
     if let rememberVideoTime { body["start_from"] = .bool(rememberVideoTime) }
     if let suggestNextVideo { body["next_episode"] = .bool(suggestNextVideo) }
+    if let playedThresholdPercent {
+      body["played_threshold_percent"] = .integer(playedThresholdPercent)
+    }
     return body
   }
 }
