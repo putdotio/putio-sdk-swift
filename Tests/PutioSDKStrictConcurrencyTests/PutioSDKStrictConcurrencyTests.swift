@@ -35,6 +35,7 @@ final class PutioSDKStrictConcurrencyTests: XCTestCase {
     requireSendable(PutioPlaybackStream.self)
     requireSendable(PutioPlaybackPlan.self)
     requireSendable(PutioPlaybackPlanError.self)
+    requireSendable(PutioPlaybackState.self)
     requireSendable(PutioMediaInfo.self)
     requireSendable(PutioMediaFormat.self)
     requireSendable(PutioMediaStream.self)

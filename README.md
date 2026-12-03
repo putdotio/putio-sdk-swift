@@ -176,6 +176,17 @@ If the original fails before its first frame, call `resolvePlayback` again with 
 `getDownloadURL`, `getMp4DownloadURL`) and `PutioNextFile` (`getStreamURL`) also build
 `https://api.put.io/v2` media URLs directly from a download token.
 
+`PutioPlaybackState.from(startFrom:playedThresholdPercent:)` derives `.unplayed`,
+`.started(position:)`, or `.played` from a file's `startFrom` and the account's
+`playedThresholdPercent`, with no client or request:
+
+```swift
+let state = PutioPlaybackState.from(
+  startFrom: file.startFrom,
+  playedThresholdPercent: account.settings.playedThresholdPercent
+)
+```
+
 ## App Config
 
 `/config` stores whatever keys an app writes. Declare the shape in the app and let the SDK carry it:
