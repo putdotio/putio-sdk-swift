@@ -16,20 +16,6 @@ Public Swift SDK for the put.io API; its first-party consumer is
   type that is not thread-safe. Making the `open` class models `Sendable` breaks
   the API and needs a major release.
 
-## Skills
-
-- Async/await, actors, isolation, or `Sendable`: `swift-concurrency`.
-- Writing or restructuring tests: `swift-testing-expert`. Keep existing suites
-  on XCTest.
-
-## Formatting
-
-`make verify` starts with `swift format lint --strict` on stock rules; fix findings
-with `swift format --in-place --recursive --parallel` on the paths the
-[Makefile](./Makefile) lints. For Markdown, run
-`npx --yes oxfmt@<version> '**/*.md'` with the version pinned in
-[package.json](./package.json).
-
 ## Proof
 
 - Docs only: `make markdown-check`; CI checks relative links and anchors, so

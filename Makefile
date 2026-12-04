@@ -1,12 +1,13 @@
-.PHONY: verify verify-linux markdown-check verify-concurrency verify-spm verify-platforms coverage-check sendable-audit transport-isolation-check simulator-destination-check live-test print-simulator-destination clean
+.PHONY: verify verify-linux format markdown-format markdown-check verify-concurrency verify-spm verify-platforms coverage-check sendable-audit transport-isolation-check simulator-destination-check live-test print-simulator-destination clean
 
 # package.json pins oxfmt so Renovate can bump it; needs Node on PATH.
 OXFMT = npx --yes oxfmt@$(shell node -p "require('./package.json').devDependencies.oxfmt")
+SWIFT_FORMAT_PATHS = Package.swift PutioSDK Tests Example/PutioSDK Example/Tests scripts
 
 # IsolatedConformances is an error here, not in Package.swift: Xcode 26 passes a
 # manifest treatWarning to consumers next to -suppress-warnings and fails their build.
 verify:
-	swift format lint --strict --recursive --parallel Package.swift PutioSDK Tests Example/PutioSDK Example/Tests scripts
+	swift format lint --strict --recursive --parallel $(SWIFT_FORMAT_PATHS)
 	$(OXFMT) --check '**/*.md'
 	./scripts/check-sendable-audit.sh
 	./scripts/check-transport-isolation.sh
@@ -28,6 +29,12 @@ verify:
 # invocation, so use this target for a quicker concurrency-only check during iteration.
 verify-concurrency:
 	swift test --filter PutioSDKStrictConcurrencyTests
+
+format:
+	swift format --in-place --recursive --parallel $(SWIFT_FORMAT_PATHS)
+
+markdown-format:
+	$(OXFMT) '**/*.md'
 
 markdown-check:
 	$(OXFMT) --check '**/*.md'

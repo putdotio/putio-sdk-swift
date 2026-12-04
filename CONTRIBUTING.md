@@ -13,6 +13,8 @@ make verify               # the gate: format, audits, tests, coverage, example b
 make verify-platforms     # tvOS and watchOS simulators
 make verify-linux         # Linux build and tests
 make verify-concurrency   # strict-concurrency consumer proof only
+make format               # fix Swift formatting findings
+make markdown-format      # fix Markdown formatting findings
 make markdown-check       # Markdown format only
 ```
 
@@ -41,6 +43,13 @@ Excluded:
 - destructive account mutations
 - trash emptying
 - any mutation without cleanup
+
+## Pull Requests
+
+Complete the [PR template](./.github/pull_request_template.md) checklists before
+opening a PR: run `make verify` (plus `make live-test` or the example app smoke
+when behavior or auth changes), document public API changes, and keep boundary
+models typed with actionable error guidance.
 
 ## Releases
 
