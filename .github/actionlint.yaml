@@ -1,3 +1,6 @@
+self-hosted-runner:
+  labels:
+    - xcode-27
 paths:
   "**/.github/workflows/ci.yml":
     ignore:
