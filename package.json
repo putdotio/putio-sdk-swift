@@ -1,6 +1,6 @@
 {
   "private": true,
   "devDependencies": {
-    "oxfmt": "0.82.0"
+    "oxfmt": "0.83.0"
   }
 }
