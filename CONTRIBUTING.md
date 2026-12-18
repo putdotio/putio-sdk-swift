@@ -3,8 +3,9 @@
 ## Setup
 
 Requires Xcode 26 or newer (Swift 6.2) on macOS, or Swift 6.2+ on Linux for
-`make verify-linux`, plus Node `20.19+` or `22.12+` for the Markdown check. The
-[example app](./Example/README.md) links the package from this checkout.
+`make verify-linux`, plus Node from [`.node-version`](./.node-version) for the
+Markdown check. The [example app](./Example/README.md) links the package from
+this checkout.
 
 ## Validation
 
