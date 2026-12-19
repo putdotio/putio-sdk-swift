@@ -131,11 +131,11 @@ jobs:
         run: make verify-platforms
 
       - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        uses: putdotio/.github/.github/actions/links@54f2bf9b4146a1be1eacfbc25b493f51da0b38e2 # v5.0.0
 
       - name: Scan secrets and workflows
         if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@d0e02b494f2aa68b1574d64fe36c51f6938f15d1 # v3.4.0
+        uses: putdotio/.github/.github/actions/scan@54f2bf9b4146a1be1eacfbc25b493f51da0b38e2 # v5.0.0
 
   verify_linux:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
