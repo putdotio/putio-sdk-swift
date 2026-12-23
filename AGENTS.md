@@ -28,8 +28,3 @@ Public Swift SDK for the put.io API; its first-party consumer is
   smoke in an iPhone simulator, and `make live-test` when real API behavior
   matters. The live account is shared and real; stay inside the
   [safety rules](./CONTRIBUTING.md#safety-rules).
-
-## Delivery
-
-Merging to `main` publishes, and the commit type decides the release
-([Releases](./CONTRIBUTING.md#releases)).

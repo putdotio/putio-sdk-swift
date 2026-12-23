@@ -51,14 +51,3 @@ Complete the [PR template](./.github/pull_request_template.md) checklists before
 opening a PR: run `make verify` (plus `make live-test` or the example app smoke
 when behavior or auth changes), document public API changes, and keep boundary
 models typed with actionable error guidance.
-
-## Releases
-
-Merging to `main` publishes via [semantic-release](./.releaserc.json) using
-Conventional Commits; the commit type decides the version bump. To recover a tag
-without its GitHub Release, dispatch [CI](./.github/workflows/ci.yml) with
-`recover_version`.
-
-Keep the `release` Environment's deployment policy restricted to `main`. It is
-the secret boundary for the `putio-ci` app key; the workflow guard is only
-defense in depth.
