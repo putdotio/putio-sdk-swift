@@ -93,7 +93,7 @@ jobs:
   verify:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     name: Verify Swift SDK
-    runs-on: xcode-27
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
     timeout-minutes: 30
 
     steps:
@@ -102,10 +102,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select Xcode 27.2
+      - name: Select Xcode 27.3
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
-          xcode-version: "27.2"
+          xcode-version: "27.3"
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
