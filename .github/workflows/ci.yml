@@ -135,7 +135,7 @@ jobs:
 
       - name: Scan secrets and workflows
         if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@78844d204dc880eb4bac08cae478e0741074690b # v6.0.1
+        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
 
   verify_linux:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
