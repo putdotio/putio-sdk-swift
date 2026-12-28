@@ -6,17 +6,17 @@ import XCTest
   import FoundationNetworking
 #endif
 
-final class PutioSDKLiveTests: XCTestCase {
-  func testAccountInfoLoadsAgainstRealAPI() async throws {
-    let sdk = try LiveSupport.newAuthedClient()
+private struct AccountAndFiles {
+  let sdk: PutioSDK
+
+  func accountInfo() async throws {
     let account = try await sdk.getAccountInfo()
 
     XCTAssertFalse(account.username.isEmpty)
     XCTAssertGreaterThan(account.id, 0)
   }
 
-  func testValidateTokenLoadsAgainstRealAPI() async throws {
-    let sdk = try LiveSupport.newAuthedClient()
+  func validateToken() async throws {
     let validation = try await sdk.validateToken(token: sdk.config.token)
 
     XCTAssertTrue(validation.result)
@@ -25,8 +25,7 @@ final class PutioSDKLiveTests: XCTestCase {
     XCTAssertNotNil(validation.userID)
   }
 
-  func testPublicSharesListAgainstRealAPI() async throws {
-    let sdk = try LiveSupport.newAuthedClient()
+  func publicShares() async throws {
     let shares = try await sdk.listPublicShares()
 
     for share in shares {
@@ -36,8 +35,7 @@ final class PutioSDKLiveTests: XCTestCase {
     }
   }
 
-  func testFilesAndTrashDisposableFlow() async throws {
-    let sdk = try LiveSupport.newAuthedClient()
+  func filesAndTrash(requireTrash: Bool = false) async throws {
     let trashEnabled = try await sdk.getAccountSettings().trashEnabled
     let folderName = LiveSupport.uniqueName(prefix: "putio-swift-live")
 
@@ -51,25 +49,28 @@ final class PutioSDKLiveTests: XCTestCase {
 
       _ = try await sdk.deleteFiles(fileIDs: [createdID])
 
-      try XCTSkipIf(!trashEnabled, "Live test account has trash disabled")
+      if requireTrash {
+        XCTAssertTrue(trashEnabled)
+      } else {
+        try XCTSkipIf(!trashEnabled, "Live test account has trash disabled")
+      }
 
       let trash = try await sdk.listTrash()
       XCTAssertTrue(trash.files.contains(where: { $0.id == createdID }))
 
       _ = try await sdk.restoreTrashFiles(fileIDs: [createdID], cursor: nil)
 
-      let restored = try await waitForFileReachable(sdk: sdk, fileID: createdID)
+      let restored = try await waitForFileReachable(fileID: createdID)
       XCTAssertEqual(restored.id, createdID)
     } catch {
-      try await cleanup(sdk: sdk, fileID: createdID)
+      await cleanup(fileID: createdID)
       throw error
     }
 
-    try await cleanup(sdk: sdk, fileID: createdID)
+    await cleanup(fileID: createdID)
   }
 
-  func testFilesListingContinuesThroughCursorAgainstRealAPI() async throws {
-    let sdk = try LiveSupport.newAuthedClient()
+  func listThroughCursor() async throws {
     let folderName = LiveSupport.uniqueName(prefix: "putio-swift-live-cursor")
     let created = try await sdk.createFolder(name: folderName, parentID: 0)
     let parentID = created.id
@@ -94,14 +95,85 @@ final class PutioSDKLiveTests: XCTestCase {
       XCTAssertEqual(secondPage.children.count, 1)
       XCTAssertNil(secondPage.cursor)
 
-      let enumeratedIDs = Set((firstPage.children + secondPage.children).map(\.id))
-      XCTAssertEqual(enumeratedIDs, expectedIDs)
+      let ids = (firstPage.children + secondPage.children).map(\.id)
+      XCTAssertEqual(Set(ids).count, ids.count)
+      XCTAssertEqual(Set(ids), expectedIDs)
     } catch {
-      try await cleanup(sdk: sdk, fileID: parentID)
+      await cleanup(fileID: parentID)
       throw error
     }
 
-    try await cleanup(sdk: sdk, fileID: parentID)
+    await cleanup(fileID: parentID)
+  }
+
+  private func cleanup(fileID: Int) async {
+    _ = try? await sdk.deleteFiles(fileIDs: [fileID])
+    _ = try? await sdk.deleteTrashFiles(fileIDs: [fileID], cursor: nil)
+  }
+
+  private func waitForFileReachable(fileID: Int) async throws -> PutioFile {
+    var lastError: Error?
+    for _ in 0..<10 {
+      do {
+        return try await sdk.getFile(fileID: fileID)
+      } catch {
+        lastError = error
+        try await Task.sleep(nanoseconds: 500_000_000)
+      }
+    }
+
+    throw lastError ?? URLError(.resourceUnavailable)
+  }
+}
+
+final class PutemuTests: XCTestCase {
+  func testAccountAndFiles() async throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let value = env["PUTEMU_PORT"] else { throw XCTSkip("Run make putemu-test") }
+    let port = try XCTUnwrap(UInt16(value))
+    let token = try XCTUnwrap(env["PUTEMU_TOKEN"])
+    let config = PutioSDKConfig(
+      baseURL: "http://127.0.0.1:\(port)/v2", clientID: "offline", token: token)
+    let sdk = PutioSDK(config: config)
+    let checks = AccountAndFiles(sdk: sdk)
+    try await checks.accountInfo()
+    try await checks.validateToken()
+    try await checks.publicShares()
+    try await checks.filesAndTrash(requireTrash: true)
+    try await checks.listThroughCursor()
+
+    let search = try await sdk.searchFiles(query: PutioFileSearchQuery(keyword: "Northbound"))
+    XCTAssertEqual(
+      search.files.map(\.name).sorted(), ["Northbound (2019).en.srt", "Northbound (2019).mp4"])
+    do {
+      _ = try await sdk.continueFiles(cursor: "invalid")
+      XCTFail("An invalid cursor returned a page")
+    } catch let error as PutioSDKError {
+      XCTAssertEqual(error.statusCode, 400)
+      XCTAssertEqual(error.apiErrorType, "BadRequest")
+    }
+  }
+}
+
+final class PutioSDKLiveTests: XCTestCase {
+  func testAccountInfoLoadsAgainstRealAPI() async throws {
+    try await AccountAndFiles(sdk: LiveSupport.newAuthedClient()).accountInfo()
+  }
+
+  func testValidateTokenLoadsAgainstRealAPI() async throws {
+    try await AccountAndFiles(sdk: LiveSupport.newAuthedClient()).validateToken()
+  }
+
+  func testPublicSharesListAgainstRealAPI() async throws {
+    try await AccountAndFiles(sdk: LiveSupport.newAuthedClient()).publicShares()
+  }
+
+  func testFilesAndTrashDisposableFlow() async throws {
+    try await AccountAndFiles(sdk: LiveSupport.newAuthedClient()).filesAndTrash()
+  }
+
+  func testFilesListingContinuesThroughCursorAgainstRealAPI() async throws {
+    try await AccountAndFiles(sdk: LiveSupport.newAuthedClient()).listThroughCursor()
   }
 
   func testTransfersReadPathsLoadAgainstRealAPI() async throws {
@@ -198,25 +270,6 @@ final class PutioSDKLiveTests: XCTestCase {
     }
 
     throw XCTSkip("No already-playable owned video candidate found for playback resolution")
-  }
-
-  private func cleanup(sdk: PutioSDK, fileID: Int) async throws {
-    _ = try? await sdk.deleteFiles(fileIDs: [fileID])
-    _ = try? await sdk.deleteTrashFiles(fileIDs: [fileID], cursor: nil)
-  }
-
-  private func waitForFileReachable(sdk: PutioSDK, fileID: Int) async throws -> PutioFile {
-    var lastError: Error?
-    for _ in 0..<10 {
-      do {
-        return try await sdk.getFile(fileID: fileID)
-      } catch {
-        lastError = error
-        try await Task.sleep(nanoseconds: 500_000_000)
-      }
-    }
-
-    throw lastError ?? URLError(.resourceUnavailable)
   }
 
   func testAudioPlaybackSourceResolvesAgainstRealAPI() async throws {

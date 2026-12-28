@@ -66,8 +66,12 @@ transport-isolation-check:
 simulator-destination-check:
 	./scripts/check-platform-simulator-destination.sh
 
+.PHONY: putemu-test
+putemu-test:
+	python3 scripts/putemu-test.py
+
 live-test:
-	swift test --filter PutioSDKLiveTests
+	swift test --filter 'PutioSDKLiveTests/'
 
 print-simulator-destination:
 	@./scripts/xcode-iphone-simulator-destination.sh --project Example/PutioSDK.xcodeproj --scheme PutioSDK-Example
