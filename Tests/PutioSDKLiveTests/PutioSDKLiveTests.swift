@@ -138,13 +138,26 @@ final class PutemuTests: XCTestCase {
     let checks = AccountAndFiles(sdk: sdk)
     try await checks.accountInfo()
     try await checks.validateToken()
-    try await checks.publicShares()
     try await checks.filesAndTrash(requireTrash: true)
     try await checks.listThroughCursor()
 
     let search = try await sdk.searchFiles(query: PutioFileSearchQuery(keyword: "Northbound"))
     XCTAssertEqual(
       search.files.map(\.name).sorted(), ["Northbound (2019).en.srt", "Northbound (2019).mp4"])
+
+    let video = try XCTUnwrap(search.files.first { $0.name == "Northbound (2019).mp4" })
+    XCTAssertGreaterThan(video.id, 0)
+    let share = try await sdk.createPublicShare(fileID: video.id)
+    XCTAssertGreaterThan(share.id, 0)
+    let shares = try await sdk.listPublicShares()
+    let listed = try XCTUnwrap(shares.first { $0.id == share.id }, "Missing share \(share.id)")
+    XCTAssertEqual(listed.userFile.id, video.id)
+    XCTAssertFalse(listed.token.value.isEmpty)
+
+    _ = try await sdk.deletePublicShare(id: share.id)
+    let remaining = try await sdk.listPublicShares()
+    XCTAssertFalse(remaining.contains { $0.id == share.id })
+
     do {
       _ = try await sdk.continueFiles(cursor: "invalid")
       XCTFail("An invalid cursor returned a page")
