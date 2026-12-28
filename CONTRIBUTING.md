@@ -21,6 +21,14 @@ make markdown-check       # Markdown format only
 
 The [Makefile](./Makefile) lists what each target runs.
 
+## Offline API tests
+
+Install [putemu](https://github.com/putdotio/putio-emulator) 0.11.0 or newer
+(`brew install putdotio/tap/putemu`), then run `make putemu-test` with Python 3
+on `PATH`. It starts a disposable server on loopback and needs no account.
+It checks account info, token validation, public shares, Trash restore, pagination,
+search results and invalid cursors. It runs separately from `make verify`.
+
 ## Live Environment
 
 `make live-test` runs `PutioSDKLiveTests` against a real put.io test account.
