@@ -169,13 +169,6 @@ final class PutioSDKPublicSharesTests: XCTestCase {
       }
     }
   }
-
-  private func makeSDK() -> PutioSDK {
-    PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
-  }
 }
 
 private func publicShareJSON(id: Int) -> String {

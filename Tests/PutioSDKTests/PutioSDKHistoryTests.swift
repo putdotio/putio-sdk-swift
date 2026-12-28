@@ -72,6 +72,8 @@ final class PutioSDKHistoryTests: XCTestCase {
     XCTAssertTrue(events[1] is PutioFileSharedEvent)
     XCTAssertEqual((events[1] as? PutioFileSharedEvent)?.sharingUserName, "bob")
     XCTAssertTrue(events[2] is PutioTransferCompletedEvent)
+    XCTAssertEqual(events[2].type, .transferCompleted)
+    XCTAssertEqual((events[2] as? PutioTransferCompletedEvent)?.fileID, 11)
     XCTAssertEqual((events[2] as? PutioTransferCompletedEvent)?.source, "magnet:?xt=1")
     XCTAssertTrue(events[3] is PutioTransferErrorEvent)
     XCTAssertEqual((events[3] as? PutioTransferErrorEvent)?.transferName, "Broken")
