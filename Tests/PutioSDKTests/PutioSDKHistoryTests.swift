@@ -16,6 +16,7 @@ final class PutioSDKHistoryTests: XCTestCase {
     try installMockRequestHandler { request in
       switch request.url?.path {
       case "/v2/events/list":
+        XCTAssertEqual(request.httpMethod, "GET")
         let components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)
         XCTAssertEqual(components?.queryItems?.first(where: { $0.name == "per_page" })?.value, "25")
         XCTAssertEqual(components?.queryItems?.first(where: { $0.name == "before" })?.value, "100")
@@ -41,28 +42,17 @@ final class PutioSDKHistoryTests: XCTestCase {
           }
           """
         return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
-      case "/v2/events/delete":
-        XCTAssertEqual(request.httpMethod, "POST")
-        return (makeHTTPResponse(for: request, statusCode: 200), Data(#"{"status":"OK"}"#.utf8))
-      case "/v2/events/delete/12":
-        XCTAssertEqual(request.httpMethod, "POST")
-        return (makeHTTPResponse(for: request, statusCode: 200), Data(#"{"status":"OK"}"#.utf8))
       default:
         XCTFail("Unexpected history path \(request.url?.path ?? "<nil>")")
         return (makeHTTPResponse(for: request, statusCode: 404), Data())
       }
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let response = try await sdk.getHistoryEvents(
       query: PutioHistoryEventsQuery(perPage: 25, before: 100))
     let events = response.events
-    let cleared = try await sdk.clearHistoryEvents()
-    let deleted = try await sdk.deleteHistoryEvent(eventID: 12)
 
     XCTAssertEqual(response.status, "OK")
     XCTAssertEqual(response.hasMore, true)
@@ -92,7 +82,23 @@ final class PutioSDKHistoryTests: XCTestCase {
     XCTAssertTrue(events[10] is PutioZipCreatedEvent)
     XCTAssertEqual((events[10] as? PutioZipCreatedEvent)?.zipID, 789)
     XCTAssertEqual(events[11].type, .other)
-    XCTAssertEqual(cleared.status, "OK")
+  }
+
+  func testDeletingOneEventAndClearingHistoryUseDistinctPaths() async throws {
+    var paths: [String] = []
+    try installMockRequestHandler { request in
+      XCTAssertEqual(request.httpMethod, "POST")
+      paths.append(try XCTUnwrap(request.url?.path))
+      return (makeHTTPResponse(for: request, statusCode: 200), Data(#"{"status":"OK"}"#.utf8))
+    }
+
+    let sdk = makeSDK()
+    let deleted = try await sdk.deleteHistoryEvent(eventID: 12)
     XCTAssertEqual(deleted.status, "OK")
+    XCTAssertEqual(paths, ["/v2/events/delete/12"])
+
+    let cleared = try await sdk.clearHistoryEvents()
+    XCTAssertEqual(cleared.status, "OK")
+    XCTAssertEqual(paths, ["/v2/events/delete/12", "/v2/events/delete"])
   }
 }
