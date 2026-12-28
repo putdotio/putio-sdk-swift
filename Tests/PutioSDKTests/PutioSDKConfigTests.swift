@@ -328,10 +328,4 @@ final class PutioSDKConfigTests: XCTestCase {
     XCTAssertEqual(writes[2].path, "/v2/config/searchHistory")
     XCTAssertEqual(writes[2].body, #"{"value":[]}"#)
   }
-
-  private func makeSDK() -> PutioSDK {
-    PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession())
-  }
 }

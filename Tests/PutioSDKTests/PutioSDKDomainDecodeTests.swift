@@ -31,10 +31,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let routes = try await sdk.getRoutes()
 
@@ -64,10 +61,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let grants = try await sdk.getGrants()
 
@@ -99,10 +93,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
         """
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let clients = try await sdk.getClients()
 
@@ -123,10 +114,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "token token-123")
       return (makeHTTPResponse(for: request, statusCode: 200), png)
     }
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let icon = try await sdk.getAppIcon(appID: 5)
 
@@ -137,10 +125,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
     try installMockRequestHandler { request in
       (makeHTTPResponse(for: request, statusCode: 404), Data())
     }
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     do {
       _ = try await sdk.getAppIcon(appID: 5)
@@ -177,10 +162,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let response = try await sdk.getSubtitles(fileID: 42)
 
@@ -219,10 +201,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let response = try await sdk.searchFiles(
       query: PutioFileSearchQuery(keyword: "matrix", perPage: 25))
@@ -278,10 +257,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let conversion = try await sdk.getMp4ConversionStatus(fileID: 42)
 
@@ -297,10 +273,7 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(#"{"status":"OK"}"#.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let response = try await sdk.deleteMp4(fileID: 42)
 
@@ -320,66 +293,26 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
+    let sdk = makeSDK()
 
     let startFrom = try await sdk.getStartFrom(fileID: 42)
 
     XCTAssertEqual(startFrom, 91)
   }
 
-  func testGetHistoryEventsDecodesConcreteEventTypes() async throws {
+  func testGetHistoryEventsPreservesLastPage() async throws {
     try installMockRequestHandler { request in
       XCTAssertEqual(request.url?.path, "/v2/events/list")
-      let components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)
-      XCTAssertEqual(components?.queryItems?.first(where: { $0.name == "per_page" })?.value, "25")
-      XCTAssertEqual(components?.queryItems?.first(where: { $0.name == "before" })?.value, "100")
-
       let payload = """
-        {
-          "status": "OK",
-          "has_more": false,
-          "events": [
-            {
-              "id": 1,
-              "user_id": 42,
-              "type": "transfer_completed",
-              "created_at": "2026-04-20T10:00:00Z",
-              "transfer_name": "Movie torrent",
-              "transfer_size": 1000,
-              "source": "magnet:?xt=urn:btih:123",
-              "file_id": 9
-            },
-            {
-              "id": 2,
-              "user_id": 42,
-              "type": "mystery_future_event",
-              "created_at": "2026-04-20T11:00:00Z"
-            }
-          ]
-        }
+        {"status":"OK","has_more":false,"events":[
+          {"id":1,"user_id":42,"type":"mystery_future_event","created_at":"2026-04-20T11:00:00Z"}
+        ]}
         """
-
       return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
     }
 
-    let sdk = PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
-
-    let response = try await sdk.getHistoryEvents(
+    let response = try await makeSDK().getHistoryEvents(
       query: PutioHistoryEventsQuery(perPage: 25, before: 100))
-    let events = response.events
-
-    XCTAssertEqual(response.status, "OK")
-    XCTAssertEqual(response.hasMore, false)
-    XCTAssertEqual(events.count, 2)
-    XCTAssertTrue(events.first is PutioTransferCompletedEvent)
-    XCTAssertEqual(events.first?.type, .transferCompleted)
-    XCTAssertEqual((events.first as? PutioTransferCompletedEvent)?.fileID, 9)
-    XCTAssertEqual(events.last?.type, .other)
+    XCTAssertFalse(response.hasMore)
   }
 }

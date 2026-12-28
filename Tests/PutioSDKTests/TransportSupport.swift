@@ -80,6 +80,12 @@ final class MockURLProtocol: URLProtocol {
   }
 }
 
+func makeSDK() -> PutioSDK {
+  PutioSDK(
+    config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
+    urlSession: makeTestSession())
+}
+
 func makeTestSession() -> URLSession {
   let configuration = URLSessionConfiguration.ephemeral
   configuration.protocolClasses = [MockURLProtocol.self]

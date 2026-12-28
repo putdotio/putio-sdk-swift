@@ -390,13 +390,6 @@ final class PutioSDKPlaybackPlanTests: XCTestCase {
     XCTAssertEqual(PutioStreamingMethod.allCases.map(\.rawValue), ["hls", "file"])
   }
 
-  private func makeSDK() -> PutioSDK {
-    PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession()
-    )
-  }
-
   private func assertPlan(
     _ plan: PutioPlaybackPlan, matches expected: ExpectedPlan, fileID: Int, case name: String
   ) throws {

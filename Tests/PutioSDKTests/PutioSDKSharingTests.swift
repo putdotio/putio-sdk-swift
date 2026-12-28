@@ -12,12 +12,6 @@ final class PutioSDKSharingTests: XCTestCase {
     super.tearDown()
   }
 
-  private func makeSDK() -> PutioSDK {
-    PutioSDK(
-      config: PutioSDKConfig(clientID: "ios-app", token: "token-123"),
-      urlSession: makeTestSession())
-  }
-
   func testCloneSharedFilesPostsFileIDsAndParentAndReturnsTheCloneID() async throws {
     try installMockRequestHandler { request in
       XCTAssertEqual(request.url?.path, "/v2/sharing/clone")
