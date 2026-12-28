@@ -266,6 +266,26 @@ final class PutioSDKDomainDecodeTests: XCTestCase {
     XCTAssertTrue(conversion.status.isKnown)
   }
 
+  func testGetMp4ConversionStatusDecodesErrorAndUnknownRawStatus() async throws {
+    try installMockRequestHandler { request in
+      let payload =
+        request.url?.path == "/v2/files/42/mp4"
+        ? #"{"status":"OK","mp4":{"id":42,"status":"ERROR"}}"#
+        : #"{"status":"OK","mp4":{"id":43,"status":"PAUSED"}}"#
+      return (makeHTTPResponse(for: request, statusCode: 200), Data(payload.utf8))
+    }
+
+    let sdk = makeSDK()
+
+    let failed = try await sdk.getMp4ConversionStatus(fileID: 42)
+    XCTAssertEqual(failed.status, .error)
+    XCTAssertTrue(failed.status.isKnown)
+
+    let unknown = try await sdk.getMp4ConversionStatus(fileID: 43)
+    XCTAssertEqual(unknown.status.rawValue, "PAUSED")
+    XCTAssertFalse(unknown.status.isKnown)
+  }
+
   func testDeleteMp4SendsDeleteAndDecodesOK() async throws {
     try installMockRequestHandler { request in
       XCTAssertEqual(request.httpMethod, "DELETE")
