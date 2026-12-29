@@ -59,6 +59,8 @@ with subprocess.Popen(["putemu", "--json", "--port", "0", "start"], stdout=subpr
             print(problem, file=sys.stderr)
         raise SystemExit(result.returncode or int(bool(problems)))
     finally:
+        # A second interrupt must not skip the kill and leave Popen waiting forever.
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGALRM})
         server.terminate()
         try:
             server.wait(5)
