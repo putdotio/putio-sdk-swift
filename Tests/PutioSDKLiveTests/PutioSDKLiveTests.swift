@@ -126,6 +126,27 @@ private struct AccountAndFiles {
   }
 }
 
+/// Fails every request that would leave putemu, also one that follows a redirect.
+private final class OtherOrigins: URLProtocol {
+  private static let port = ProcessInfo.processInfo.environment["PUTEMU_PORT"].flatMap(Int.init)
+
+  override class func canInit(with request: URLRequest) -> Bool {
+    request.url?.scheme != "http" || request.url?.host != "127.0.0.1" || request.url?.port != port
+  }
+
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+  override func startLoading() {
+    let origin = "\(request.url?.host ?? "unknown"):\(request.url?.port ?? 0)"
+    let error = URLError(
+      .unsupportedURL,
+      userInfo: [NSLocalizedDescriptionKey: "Blocked a request outside putemu, to \(origin)"])
+    client?.urlProtocol(self, didFailWithError: error)
+  }
+
+  override func stopLoading() {}
+}
+
 final class PutemuTests: XCTestCase {
   func testAccountAndFiles() async throws {
     let env = ProcessInfo.processInfo.environment
@@ -134,7 +155,9 @@ final class PutemuTests: XCTestCase {
     let token = try XCTUnwrap(env["PUTEMU_TOKEN"])
     let config = PutioSDKConfig(
       baseURL: "http://127.0.0.1:\(port)/v2", clientID: "offline", token: token)
-    let sdk = PutioSDK(config: config)
+    let session = URLSessionConfiguration.ephemeral
+    session.protocolClasses = [OtherOrigins.self] + (session.protocolClasses ?? [])
+    let sdk = PutioSDK(config: config, urlSession: URLSession(configuration: session))
     let checks = AccountAndFiles(sdk: sdk)
     try await checks.accountInfo()
     try await checks.validateToken()
