@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
-          key: ${{ runner.os }}-swiftpm-${{ github.workflow }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          key: &swiftpm-key ${{ runner.os }}-swiftpm-${{ github.workflow }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: |
             ${{ runner.os }}-swiftpm-${{ github.workflow }}-
 
@@ -63,6 +63,14 @@ jobs:
       - name: Scan secrets and workflows
         if: ${{ !cancelled() }}
         uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+      # Seed the default-branch cache for PRs without restoring it on release runs.
+      - name: Save verified SwiftPM build for pull requests
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: *swiftpm-key
 
   verify_linux:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
