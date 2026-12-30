@@ -3,91 +3,19 @@ name: CI
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      recover_version:
-        description: >-
-          Existing version whose tag has no GitHub Release. Leave empty to
-          verify and audit every workflow without recovering.
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
 
-# Pull requests share a group per ref so a new push cancels the stale run. Every
-# push and dispatch gets its own group, so no main run is cancelled or replaced
-# while queued and each pushed range gets scanned. The release jobs queue on
-# their own group, which holds every pending release so an older run never
-# replaces a newer one.
+# Keep every push in the queue through inspection. Only supersede PR runs.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
 jobs:
-  validate_recovery:
-    if: github.event_name == 'workflow_dispatch' && inputs.recover_version != ''
-    name: Validate release recovery
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      tag: ${{ steps.validate.outputs.tag }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Validate recovery target
-        id: validate
-        shell: bash
-        env:
-          RAW_VERSION: ${{ inputs.recover_version }}
-        run: |
-          set -euo pipefail
-
-          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
-            echo "release recovery must run from main (got: $GITHUB_REF)" >&2
-            exit 1
-          fi
-          if [[ ! "$RAW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "recover_version must be a stable semantic version" >&2
-            exit 1
-          fi
-
-          version="$RAW_VERSION"
-          tag="v${version}"
-          current_version="$(tr -d '[:space:]' < VERSION)"
-          if [[ "$current_version" != "$version" ]]; then
-            echo "main VERSION is $current_version, not recovery version $version" >&2
-            exit 1
-          fi
-          if ! git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
-            echo "recovery tag $tag does not exist" >&2
-            exit 1
-          fi
-
-          tagged_version="$(git show "${tag}:VERSION" | tr -d '[:space:]')"
-          if [[ "$tagged_version" != "$version" ]]; then
-            echo "$tag contains VERSION $tagged_version, not $version" >&2
-            exit 1
-          fi
-
-          tag_commit="$(git rev-parse "refs/tags/${tag}^{commit}")"
-          if ! git merge-base --is-ancestor "$tag_commit" "$GITHUB_SHA"; then
-            echo "$tag is not an ancestor of recovery main $GITHUB_SHA" >&2
-            exit 1
-          fi
-
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
   verify:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     name: Verify Swift SDK
@@ -111,6 +39,7 @@ jobs:
           node-version-file: .node-version
 
       - name: Restore SwiftPM build cache
+        if: github.event_name == 'pull_request'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
@@ -155,146 +84,43 @@ jobs:
       - name: Verify on Linux
         run: make verify-linux
 
-  release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
-    name: Release Swift SDK
-    needs:
-      - verify
-      - verify_linux
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 30
-    concurrency:
-      group: release-${{ github.repository }}-main
-      cancel-in-progress: false
-      queue: max
-    environment:
-      name: release
-      deployment: false
+  plan:
+    needs: [verify, verify_linux]
+    if: github.repository == 'putdotio/putio-sdk-swift' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: uinaf/.github/.github/workflows/plan-track.yml@dbfa30ef2008cfd7a2673e706d409c55463f8b33 # v6.6.0
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.version != ''
     permissions:
-      contents: read
+      actions: read
+      attestations: read
+      contents: write
+    uses: uinaf/.github/.github/workflows/publish-track.yml@dbfa30ef2008cfd7a2673e706d409c55463f8b33 # v6.6.0
+    with:
+      policy: ${{ needs.plan.outputs.policy }}
+      notes-id: ${{ needs.plan.outputs.notes-id }}
+      binding: ${{ needs.plan.outputs.binding }}
 
-    steps:
-      - name: Create release bot token
-        id: release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-      - name: Resolve release bot identity
-        id: release-bot-identity
-        shell: bash
-        env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          APP_SLUG: ${{ steps.release-bot.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          if ! user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"; then
-            echo "failed to resolve numeric bot user id for ${APP_SLUG}[bot]" >&2
-            exit 1
-          fi
-          if [[ ! "$user_id" =~ ^[0-9]+$ ]]; then
-            echo "failed to resolve numeric bot user id for ${APP_SLUG}[bot] (got: ${user_id})" >&2
-            exit 1
-          fi
-          echo "user_id=${user_id}" >> "$GITHUB_OUTPUT"
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Configure release bot remote
-        run: git remote set-url origin "https://x-access-token:${RELEASE_BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-        env:
-          RELEASE_BOT_TOKEN: ${{ steps.release-bot.outputs.token }}
-
-      - name: Release SDK
-        id: publish
-        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
-        with:
-          semantic_version: 26.0.3
-          extra_plugins: |
-            @semantic-release/commit-analyzer@13.0.1
-            @semantic-release/release-notes-generator@14.1.1
-            @semantic-release/exec@7.1.0
-            @semantic-release/github@12.0.8
-            @semantic-release/git@10.0.1
-            conventional-changelog-conventionalcommits@9.3.1
-        env:
-          GITHUB_TOKEN: ${{ steps.release-bot.outputs.token }}
-          GIT_AUTHOR_NAME: ${{ steps.release-bot.outputs.app-slug }}[bot]
-          GIT_AUTHOR_EMAIL: ${{ steps.release-bot-identity.outputs.user_id }}+${{ steps.release-bot.outputs.app-slug }}[bot]@users.noreply.github.com
-          GIT_COMMITTER_NAME: ${{ steps.release-bot.outputs.app-slug }}[bot]
-          GIT_COMMITTER_EMAIL: ${{ steps.release-bot-identity.outputs.user_id }}+${{ steps.release-bot.outputs.app-slug }}[bot]@users.noreply.github.com
-
-      - name: Verify the signed release covers the tested SDK
-        if: steps.publish.outputs.new_release_published == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.publish.outputs.new_release_version }}
-        run: |
-          set -euo pipefail
-          tag="v$VERSION"
-          sha=$(git rev-parse "refs/tags/$tag^{commit}")
-          git merge-base --is-ancestor "$GITHUB_SHA" "$sha"
-          git diff --exit-code "$GITHUB_SHA" "$sha" -- . ':(exclude)VERSION'
-          test "$(git show "$sha:VERSION")" = "$VERSION"
-          gh release verify "$tag" -R "$GITHUB_REPOSITORY" --format json |
-            jq -e --arg sha "$sha" --arg uri "pkg:github/$GITHUB_REPOSITORY@$tag" \
-              'any(.verificationResult.statement.subject[]; .uri == $uri and .digest.sha1 == $sha)'
-
-  recover_release:
-    if: github.event_name == 'workflow_dispatch' && inputs.recover_version != ''
-    name: Recover Swift SDK release
-    needs:
-      - validate_recovery
+  verify_release:
+    needs: [plan, publish]
+    if: needs.publish.outputs.state == 'complete'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
-    concurrency:
-      group: release-${{ github.repository }}-main
-      cancel-in-progress: false
-      queue: max
-    environment:
-      name: release
-      deployment: false
     permissions:
       contents: read
-
+      attestations: read
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          ref: ${{ github.sha }}
-
-      - name: Create release bot token
-        id: release-bot
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.PUTIO_CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUTIO_CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Create missing GitHub Release
-        shell: bash
+      - name: Verify the signed release covers the tested SDK
         env:
-          GH_TOKEN: ${{ steps.release-bot.outputs.token }}
-          TAG: ${{ needs.validate_recovery.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.plan.outputs.version }}
+          BINDING: ${{ needs.plan.outputs.binding }}
+          INSPECTED: ${{ needs.publish.outputs.inspected-binding }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "$TAG already has a GitHub Release"
-            exit 0
-          fi
-
-          notes_file="$RUNNER_TEMP/release-notes.md"
-          git log -1 --format=%b "${TAG}^{commit}" > "$notes_file"
-          if [[ ! -s "$notes_file" ]]; then
-            echo "$TAG has no release notes in its commit message" >&2
-            exit 1
-          fi
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$notes_file"
+          test -n "$BINDING"
+          test "$INSPECTED" = "$BINDING"
+          gh release verify "$TAG" -R "$GITHUB_REPOSITORY" --format json |
+            jq -e --arg sha "$GITHUB_SHA" --arg uri "pkg:github/$GITHUB_REPOSITORY@$TAG" \
+              'any(.verificationResult.statement.subject[]; .uri == $uri and .digest.sha1 == $sha)'
