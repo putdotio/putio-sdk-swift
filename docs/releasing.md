@@ -1,10 +1,12 @@
 # Releasing
 
-Merging to `main` publishes via [semantic-release](../.releaserc.json) using
-Conventional Commits; the commit type decides the version bump. To recover a tag
-without its GitHub Release, dispatch [CI](../.github/workflows/ci.yml) with
-`recover_version`.
+After Apple and Linux checks pass on a push to `main`, [CI](../.github/workflows/ci.yml)
+uses [Wax](../wax.json) to calculate the next version from Conventional Commits.
+Swift Package Manager resolves the `v` tag on the tested commit. The tag replaces
+the `VERSION` file. CI verifies GitHub’s signed release against that same commit.
+Manual runs only verify the SDK.
 
-Keep the `release` Environment's deployment policy restricted to `main`. It is
-the secret boundary for the `putio-ci` app key; the workflow guard is only
-defense in depth.
+If publication stops, preserve the original run and its plan artifacts.
+After publication, rerun only failed jobs. If a tag exists without an immutable
+release, stop and follow the [recovery guide](https://github.com/uinaf/.github#recover-a-workflow-release).
+Never move the tag or recreate the draft.
