@@ -1,0 +1,74 @@
+name: Verify
+
+on:
+  pull_request:
+  workflow_dispatch:
+  # The release runs it on its commit.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - parallel:
+          - name: Verify the package on Linux
+            run: |
+              docker build --tag putio-sdk-swift - < .github/Dockerfile
+              docker run --rm --volume "$PWD:/sdk" --workdir /sdk putio-sdk-swift make verify-package
+
+          - name: Check Markdown format
+            run: make markdown-check
+
+          - name: Check Markdown links
+            uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+          - name: Scan secrets and workflows
+            uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
+
+  # Before a release, or by hand.
+  apple:
+    if: github.event_name != 'pull_request'
+    name: Verify on Apple platforms
+    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 27.3
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: "27.3"
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Verify repository
+        run: make verify
+
+      - name: Verify tvOS and watchOS platforms
+        run: make verify-platforms

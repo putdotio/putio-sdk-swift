@@ -3,7 +3,7 @@
 ## Setup
 
 Requires Xcode 26 or newer (Swift 6.2) on macOS, or Swift 6.2+ on Linux for
-`make verify-linux`, plus Node from [`.node-version`](./.node-version) for the
+`make verify-package`, plus Python 3 and Node from [`.node-version`](./.node-version) for the
 Markdown check. The [example app](./Example/README.md) links the package from
 this checkout.
 
@@ -12,7 +12,7 @@ this checkout.
 ```bash
 make verify               # the gate: format, audits, tests, coverage, example build
 make verify-platforms     # tvOS and watchOS simulators
-make verify-linux         # Linux build and tests
+make verify-package       # the part of the gate that also runs on Linux
 make verify-concurrency   # strict-concurrency consumer proof only
 make format               # fix Swift formatting findings
 make markdown-format      # fix Markdown formatting findings
@@ -20,6 +20,10 @@ make markdown-check       # Markdown format only
 ```
 
 The [Makefile](./Makefile) lists what each target runs.
+
+Pull request CI runs `make verify-package` on Linux. The example app build and
+the macOS, tvOS and watchOS tests run before a release. To run them on a branch,
+start the [Verify workflow](.github/workflows/verify.yml) there by hand.
 
 ## Offline API tests
 
