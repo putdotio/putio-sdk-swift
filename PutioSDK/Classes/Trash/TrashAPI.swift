@@ -32,7 +32,7 @@ extension PutioSDK {
     -> PutioOKResponse
   {
     let body = putioTrashMutationBody(fileIDs: fileIDs, cursor: cursor)
-    return try await request("/trash/restore", method: .post, body: body, as: PutioOKResponse.self)
+    return try await request("/trash/restored", method: .post, body: body, as: PutioOKResponse.self)
   }
 
   public func deleteTrashFiles(fileIDs: [Int] = [], cursor: String?) async throws -> PutioOKResponse
