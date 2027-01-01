@@ -1,105 +1,31 @@
+# The owner grant expects this file name.
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep every push in the queue through inspection. Only supersede PR runs.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
+  cancel-in-progress: false
+  queue: max
 
 jobs:
-  verify:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Verify Swift SDK
-    runs-on: ${{ vars.CI_RUNNER_MACOS || 'zci-macos' }}
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Select Xcode 27.3
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        with:
-          xcode-version: "27.3"
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-
-      - name: Restore SwiftPM build cache
-        if: github.event_name == 'pull_request'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .build
-          key: &swiftpm-key ${{ runner.os }}-swiftpm-${{ github.workflow }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
-          restore-keys: |
-            ${{ runner.os }}-swiftpm-${{ github.workflow }}-
-
-      - name: Verify repository
-        run: make verify
-
-      # The tvOS/watchOS pass roughly doubles macOS verify time; PRs get the
-      # primary platform, and full platform coverage runs on main pushes and
-      # dispatches before release.
-      - name: Verify tvOS and watchOS platforms
-        if: github.event_name != 'pull_request'
-        run: make verify-platforms
-
-      - name: Check Markdown links
-        uses: putdotio/.github/.github/actions/links@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-
-      - name: Scan secrets and workflows
-        if: ${{ !cancelled() }}
-        uses: putdotio/.github/.github/actions/scan@b592905d4dffd1104c883eff0703fc3034b73e18 # v6.1.0
-
-      # Seed the default-branch cache for PRs without restoring it on release runs.
-      - name: Save verified SwiftPM build for pull requests
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .build
-          key: *swiftpm-key
-
-  verify_linux:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
-    name: Verify Swift SDK on Linux
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    container:
-      image: swift:6.4.4-bookworm@sha256:37ae0d69ba39e61cd452d1ec0f0767bbf79885a3a2049c7bb9cd81ada3831b5a
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install make
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends make
-
-      - name: Verify on Linux
-        run: make verify-linux
-
+  # Only a commit such as `release: putio-sdk-swift` releases. Other pushes start no machine.
   plan:
-    needs: [verify, verify_linux]
-    if: github.repository == 'putdotio/putio-sdk-swift' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: startsWith(github.event.head_commit.message, 'release:')
     uses: uinaf/.github/.github/workflows/plan-track.yml@dbfa30ef2008cfd7a2673e706d409c55463f8b33 # v6.6.0
 
-  publish:
+  verify:
     needs: plan
     if: needs.plan.outputs.version != ''
+    uses: $/.github/workflows/verify.yml
+
+  publish:
+    needs: [plan, verify]
     permissions:
       actions: read
       attestations: read
