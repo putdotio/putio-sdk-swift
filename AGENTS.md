@@ -21,9 +21,9 @@ Public Swift SDK for the put.io API; its first-party consumer is
 - Docs only: `make markdown-check`; CI checks relative links and anchors, so
   check web links and commands yourself.
 - Source: `make verify`, which also builds the example app.
-- Platform-conditional code: `make verify-platforms`. Pull request CI skips it,
-  so a tvOS or watchOS break otherwise surfaces only after merge, where it
-  blocks the release.
+- Platform-conditional code: `make verify` and `make verify-platforms`. Pull
+  request CI runs on Linux only, so an Apple platform break otherwise surfaces
+  only when someone releases, and blocks that release.
 - Request or auth-flow behavior: the [example app](./Example/README.md) sign-in
   smoke in an iPhone simulator, and `make live-test` when real API behavior
   matters. The live account is shared and real; stay inside the
