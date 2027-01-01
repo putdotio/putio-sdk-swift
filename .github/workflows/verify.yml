@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  linux:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
 
@@ -73,3 +73,21 @@ jobs:
 
       - name: Verify tvOS and watchOS platforms
         run: make verify-platforms
+
+  verify:
+    if: always()
+    needs: [linux, apple]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every check to pass
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          jq 'map_values(.result)' <<< "$NEEDS"
+          jq -e --arg event "$EVENT" '
+            .linux.result == "success" and
+            (.apple.result == "success" or ($event == "pull_request" and .apple.result == "skipped"))
+          ' <<< "$NEEDS"
