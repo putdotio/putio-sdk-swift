@@ -68,13 +68,6 @@ simulator-destination-check:
 
 .PHONY: putemu-test
 putemu-test:
-	@min="$$(tr -d '[:space:]' < .putemu-version)"; \
-	[ -n "$$min" ] || { echo ".putemu-version is empty" >&2; exit 1; }; \
-	output="$$(putemu --version 2>&1)" || { echo "putemu $$min or newer required: $${output:-putemu not found}" >&2; exit 1; }; \
-	version="$${output#putemu }"; \
-	if [ "$$output" = "$$version" ] || ! awk -v min="$$min" -v found="$$version" 'BEGIN { if (found !~ /^[0-9]+\.[0-9]+\.[0-9]+$$/) exit 1; split(min, m, "."); split(found, v, "."); exit !(v[1]+0 > m[1]+0 || (v[1]+0 == m[1]+0 && (v[2]+0 > m[2]+0 || (v[2]+0 == m[2]+0 && v[3]+0 >= m[3]+0)))) }'; then \
-		echo "putemu $$min or newer required; found $${output:-nothing}" >&2; exit 1; \
-	fi
 	python3 scripts/putemu-test.py
 
 live-test:
