@@ -126,9 +126,9 @@ private struct AccountAndFiles {
   }
 }
 
-/// Fails every request that would leave putemu, also one that follows a redirect.
+/// Fails every request that would leave putilator, also one that follows a redirect.
 private final class OtherOrigins: URLProtocol {
-  private static let port = ProcessInfo.processInfo.environment["PUTEMU_PORT"].flatMap(Int.init)
+  private static let port = ProcessInfo.processInfo.environment["PUTILATOR_PORT"].flatMap(Int.init)
 
   override class func canInit(with request: URLRequest) -> Bool {
     request.url?.scheme != "http" || request.url?.host != "127.0.0.1" || request.url?.port != port
@@ -140,19 +140,19 @@ private final class OtherOrigins: URLProtocol {
     let origin = "\(request.url?.host ?? "unknown"):\(request.url?.port ?? 0)"
     let error = URLError(
       .unsupportedURL,
-      userInfo: [NSLocalizedDescriptionKey: "Blocked a request outside putemu, to \(origin)"])
+      userInfo: [NSLocalizedDescriptionKey: "Blocked a request outside putilator, to \(origin)"])
     client?.urlProtocol(self, didFailWithError: error)
   }
 
   override func stopLoading() {}
 }
 
-final class PutemuTests: XCTestCase {
+final class PutilatorTests: XCTestCase {
   func testAccountAndFiles() async throws {
     let env = ProcessInfo.processInfo.environment
-    guard let value = env["PUTEMU_PORT"] else { throw XCTSkip("Run make putemu-test") }
+    guard let value = env["PUTILATOR_PORT"] else { throw XCTSkip("Run make putilator-test") }
     let port = try XCTUnwrap(UInt16(value))
-    let token = try XCTUnwrap(env["PUTEMU_TOKEN"])
+    let token = try XCTUnwrap(env["PUTILATOR_TOKEN"])
     let config = PutioSDKConfig(
       baseURL: "http://127.0.0.1:\(port)/v2", clientID: "offline", token: token)
     let session = URLSessionConfiguration.ephemeral

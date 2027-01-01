@@ -66,9 +66,9 @@ transport-isolation-check:
 simulator-destination-check:
 	./scripts/check-platform-simulator-destination.sh
 
-.PHONY: putemu-test
-putemu-test:
-	python3 scripts/putemu-test.py
+.PHONY: putilator-test
+putilator-test:
+	python3 scripts/putilator-test.py
 
 live-test:
 	swift test --filter 'PutioSDKLiveTests/'
