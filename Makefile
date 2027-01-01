@@ -20,7 +20,7 @@ verify:
 		echo "Using Xcode iPhone simulator destination: $$destination"; \
 		xcodebuild -project Example/PutioSDK.xcodeproj -scheme PutioSDK-Example -configuration Debug -destination "$$destination" build CODE_SIGNING_ALLOWED=NO; \
 	else \
-		echo "No Xcode-advertised iPhone simulator destination on iOS 26.0 or newer. Falling back to a generic iOS Simulator destination."; \
+		echo "No Xcode-advertised iPhone simulator destination at the Package.swift iOS minimum. Falling back to a generic iOS Simulator destination."; \
 		xcodebuild -project Example/PutioSDK.xcodeproj -scheme PutioSDK-Example -destination "generic/platform=iOS Simulator" -configuration Debug build CODE_SIGNING_ALLOWED=NO; \
 	fi
 
@@ -68,7 +68,8 @@ simulator-destination-check:
 
 .PHONY: putemu-test
 putemu-test:
-	@min=0.11.0; \
+	@min="$$(tr -d '[:space:]' < .putemu-version)"; \
+	[ -n "$$min" ] || { echo ".putemu-version is empty" >&2; exit 1; }; \
 	output="$$(putemu --version 2>&1)" || { echo "putemu $$min or newer required: $${output:-putemu not found}" >&2; exit 1; }; \
 	version="$${output#putemu }"; \
 	if [ "$$output" = "$$version" ] || ! awk -v min="$$min" -v found="$$version" 'BEGIN { if (found !~ /^[0-9]+\.[0-9]+\.[0-9]+$$/) exit 1; split(min, m, "."); split(found, v, "."); exit !(v[1]+0 > m[1]+0 || (v[1]+0 == m[1]+0 && (v[2]+0 > m[2]+0 || (v[2]+0 == m[2]+0 && v[3]+0 >= m[3]+0)))) }'; then \

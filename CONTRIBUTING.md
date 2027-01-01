@@ -25,8 +25,9 @@ The [Makefile](./Makefile) lists what each target runs.
 
 Install [putemu](https://github.com/putdotio/putio-emulator)
 (`brew install putdotio/tap/putemu`), then run `make putemu-test` with Python 3
-on `PATH`. The [Makefile](./Makefile) checks the minimum version. It starts a
-disposable server on loopback and needs no account.
+on `PATH`. The [Makefile](./Makefile) checks the minimum in
+[.putemu-version](./.putemu-version). It starts a disposable server on loopback
+and needs no account.
 It checks account info, token validation, public shares, Trash restore, pagination,
 search results and invalid cursors. It runs separately from `make verify`.
 
