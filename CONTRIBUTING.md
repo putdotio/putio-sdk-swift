@@ -23,7 +23,7 @@ The [Makefile](./Makefile) lists what each target runs.
 
 ## Offline API tests
 
-Install [putemu](https://github.com/putdotio/putio-emulator) 0.11.0 or newer
+Install [putemu](https://github.com/putdotio/putio-emulator)
 (`brew install putdotio/tap/putemu`), then run `make putemu-test` with Python 3
 on `PATH`. It starts a disposable server on loopback and needs no account.
 It checks account info, token validation, public shares, Trash restore, pagination,

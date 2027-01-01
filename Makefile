@@ -20,7 +20,7 @@ verify:
 		echo "Using Xcode iPhone simulator destination: $$destination"; \
 		xcodebuild -project Example/PutioSDK.xcodeproj -scheme PutioSDK-Example -configuration Debug -destination "$$destination" build CODE_SIGNING_ALLOWED=NO; \
 	else \
-		echo "No Xcode-advertised iPhone simulator destination on iOS 26.0 or newer. Falling back to a generic iOS Simulator destination."; \
+		echo "No Xcode-advertised iPhone simulator destination at the Package.swift iOS minimum. Falling back to a generic iOS Simulator destination."; \
 		xcodebuild -project Example/PutioSDK.xcodeproj -scheme PutioSDK-Example -destination "generic/platform=iOS Simulator" -configuration Debug build CODE_SIGNING_ALLOWED=NO; \
 	fi
 

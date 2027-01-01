@@ -4,7 +4,7 @@ set -eu
 
 project=""
 scheme=""
-minimum_os="26.0"
+minimum_os=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -30,6 +30,16 @@ done
 if [ -z "$project" ] || [ -z "$scheme" ]; then
   echo "Usage: $0 --project <project> --scheme <scheme> [--minimum-os <version>]" >&2
   exit 2
+fi
+
+if [ -z "$minimum_os" ]; then
+  script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+  package_swift="${script_dir}/../Package.swift"
+  minimum_os="$(sed -n 's/^[[:space:]]*\.iOS(\.v\([0-9][0-9]*\)),.*$/\1.0/p' "$package_swift" | head -1)"
+  if [ -z "$minimum_os" ]; then
+    echo "Package.swift must declare the iOS platform version" >&2
+    exit 2
+  fi
 fi
 
 xcodebuild -project "$project" -scheme "$scheme" -showdestinations 2>/dev/null | awk -v minimum_os="$minimum_os" '
